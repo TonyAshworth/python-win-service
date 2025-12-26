@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python Script Service Manager</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .header {
+            background: #252526;
+            padding: 20px 30px;
+            border-bottom: 2px solid #569cd6;
+        }
+        
+        h1 {
+            color: #569cd6;
+            font-size: 1.5em;
+        }
+        
+        .tabs-container {
+            display: flex;
+            background: #2d2d30;
+            border-bottom: 1px solid #3e3e42;
+            overflow-x: auto;
+        }
+        
+        .tab {
+            padding: 12px 24px;
+            background: #2d2d30;
+            border: none;
+            border-right: 1px solid #3e3e42;
+            color: #969696;
+            cursor: pointer;
+            font-size: 14px;
+            white-space: nowrap;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .tab:hover {
+            background: #3e3e42;
+            color: #d4d4d4;
+        }
+        
+        .tab.active {
+            background: #1e1e1e;
+            color: #569cd6;
+            border-bottom: 2px solid #569cd6;
+        }
+        
+        .tab-close {
+            margin-left: 8px;
+            color: #969696;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        
+        .tab-close:hover {
+            color: #d16969;
+        }
+        
+        .tab-status {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        
+        .status-running {
+            background: #4ec9b0;
+        }
+        
+        .status-stopped {
+            background: #d16969;
+        }
+        
+        .content-container {
+            flex: 1;
+            overflow: auto;
+            padding: 30px;
+        }
+        
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .add-script-section {
+            max-width: 800px;
+            margin: 0 auto;
+            background: #252526;
+            padding: 30px;
+            border-radius: 8px;
+            border: 1px solid #3e3e42;
+        }
+        
+        .add-script-section h2 {
+            margin-bottom: 20px;
+            color: #569cd6;
+            font-size: 1.3em;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #9cdcfe;
+            font-weight: 500;
+        }
+        
+        .input-with-button {
+            display: flex;
+            gap: 10px;
+        }
+        
+        input[type="text"] {
+            flex: 1;
+            padding: 12px;
+            background: #1e1e1e;
+            border: 1px solid #3e3e42;
+            border-radius: 4px;
+            color: #d4d4d4;
+            font-size: 14px;
+        }
+        
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #569cd6;
+        }
+        
+        .btn-browse {
+            padding: 12px 24px;
+            background: #3e3e42;
+            color: #d4d4d4;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+        
+        .btn-browse:hover {
+            background: #505050;
+        }
+        
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .checkbox-group input {
+            margin-right: 10px;
+        }
+        
+        button {
+            padding: 12px 24px;
+            background: #569cd6;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.2s;
+            font-weight: 500;
+        }
+        
+        button:hover {
+            background: #4a8bc2;
+        }
+        
+        button:disabled {
+            background: #3e3e42;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+        
+        .scripts-list {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .script-card {
+            background: #252526;
+            border: 1px solid #3e3e42;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .script-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #3e3e42;
+        }
+        
+        .script-title {
+            font-size: 1.2em;
+            color: #569cd6;
+            font-weight: bold;
+        }
+        
+        .script-status-badge {
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            font-weight: bold;
+        }
+        
+        .script-info {
+            margin-bottom: 15px;
+            font-size: 0.9em;
+        }
+        
+        .script-info div {
+            margin-bottom: 5px;
+            color: #9cdcfe;
+        }
+        
+        .script-info span {
+            color: #d4d4d4;
+        }
+        
+        .script-controls {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn-start {
+            background: #4ec9b0;
+        }
+        
+        .btn-start:hover {
+            background: #42a891;
+        }
+        
+        .btn-stop {
+            background: #d16969;
+        }
+        
+        .btn-stop:hover {
+            background: #b85555;
+        }
+        
+        .btn-remove {
+            background: #ce9178;
+        }
+        
+        .btn-remove:hover {
+            background: #b87d64;
+        }
+        
+        .btn-view {
+            background: #569cd6;
+        }
+        
+        .btn-view:hover {
+            background: #4a8bc2;
+        }
+        
+        .output-view {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        
+        .output-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 20px;
+            background: #252526;
+            border-radius: 8px;
+            border: 1px solid #3e3e42;
+        }
+        
+        .output-title {
+            color: #569cd6;
+            font-size: 1.3em;
+            font-weight: bold;
+        }
+        
+        .output-controls {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .output-container {
+            flex: 1;
+            background: #1e1e1e;
+            border: 1px solid #3e3e42;
+            border-radius: 8px;
+            padding: 20px;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 13px;
+        }
+        
+        .output-line {
+            margin-bottom: 4px;
+            line-height: 1.5;
+        }
+        
+        .output-timestamp {
+            color: #608b4e;
+            margin-right: 10px;
+        }
+        
+        .output-text {
+            color: #d4d4d4;
+        }
+        
+        .no-scripts {
+            text-align: center;
+            padding: 60px 20px;
+            color: #6a6a6a;
+            font-size: 1.1em;
+        }
+        
+        .message {
+            padding: 15px 20px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        .message-success {
+            background: #4ec9b033;
+            border: 1px solid #4ec9b0;
+            color: #4ec9b0;
+        }
+        
+        .message-error {
+            background: #d1696933;
+            border: 1px solid #d16969;
+            color: #d16969;
+        }
+        
+        .btn-clear {
+            background: #3e3e42;
+            font-size: 0.9em;
+        }
+        
+        .btn-clear:hover {
+            background: #505050;
+        }
+        
+        .btn-secondary {
+            background: #3e3e42;
+        }
+        
+        .btn-secondary:hover {
+            background: #505050;
+        }
+        
+        /* Modal styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+        }
+        
+        .modal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal-content {
+            background: #252526;
+            border: 1px solid #569cd6;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 700px;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .modal-header {
+            padding: 20px;
+            border-bottom: 1px solid #3e3e42;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .modal-title {
+            color: #569cd6;
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+        
+        .modal-close {
+            background: #d16969;
+            color: white;
+            border: none;
+            width: 30px;
+            height: 30px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 18px;
+            line-height: 1;
+        }
+        
+        .modal-close:hover {
+            background: #b85555;
+        }
+        
+        .modal-body {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+        
+        .current-path {
+            background: #1e1e1e;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-family: 'Consolas', monospace;
+            color: #9cdcfe;
+            word-break: break-all;
+        }
+        
+        .file-list {
+            list-style: none;
+        }
+        
+        .file-item {
+            padding: 12px;
+            margin-bottom: 5px;
+            background: #1e1e1e;
+            border: 1px solid #3e3e42;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.2s;
+        }
+        
+        .file-item:hover {
+            background: #2d2d30;
+            border-color: #569cd6;
+        }
+        
+        .file-item.directory {
+            border-left: 3px solid #569cd6;
+        }
+        
+        .file-item.file {
+            border-left: 3px solid #4ec9b0;
+        }
+        
+        .file-icon {
+            font-size: 1.2em;
+        }
+        
+        .file-name {
+            flex: 1;
+            color: #d4d4d4;
+        }
+        
+        .file-size {
+            color: #6a6a6a;
+            font-size: 0.85em;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🐍 Python Script Service Manager</h1>
+    </div>
+    
+    <div class="tabs-container" id="tabs-container">
+        <button class="tab active" data-tab="manage" onclick="switchTab('manage')">
+            ⚙️ Manage Scripts
+        </button>
+    </div>
+    
+    <div class="content-container">
+        <div id="message-container"></div>
+        
+        <!-- Manage Scripts Tab -->
+        <div id="tab-manage" class="tab-content active">
+            <div class="add-script-section">
+                <h2>Add New Script</h2>
+                <div class="form-group">
+                    <label for="script-path">Script Path:</label>
+                    <div class="input-with-button">
+                        <input type="text" id="script-path" placeholder="D:\path\to\script.py">
+                        <button class="btn-browse" onclick="browseForScript()">📁 Browse</button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="script-name">Script Name (optional):</label>
+                    <input type="text" id="script-name" placeholder="My Script">
+                </div>
+                <div class="form-group">
+                    <label for="script-args">Arguments (optional, comma-separated):</label>
+                    <input type="text" id="script-args" placeholder="--arg1, value1, --arg2, value2">
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="auto-start">
+                    <label for="auto-start">Start automatically</label>
+                </div>
+                <button onclick="addScript()">Add Script</button>
+            </div>
+            
+            <div style="height: 30px;"></div>
+            
+            <div class="scripts-list" id="scripts-list"></div>
+        </div>
+    </div>
+    
+    <!-- File Browser Modal -->
+    <div id="file-browser-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">Select Python Script</div>
+                <button class="modal-close" onclick="closeBrowserModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="current-path" id="browser-current-path"></div>
+                <ul class="file-list" id="browser-file-list"></ul>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let socket = null;
+        let subscribedScripts = new Set();
+        let currentTab = 'manage';
+        let scriptsData = {};
+        
+        function initSocket() {
+            socket = io();
+            
+            socket.on('connect', () => {
+                console.log('Connected to server');
+            });
+            
+            socket.on('output', (data) => {
+                const outputContainer = document.getElementById(`output-${data.script_id}`);
+                if (outputContainer) {
+                    data.lines.forEach(line => {
+                        const lineDiv = document.createElement('div');
+                        lineDiv.className = 'output-line';
+                        lineDiv.innerHTML = `<span class="output-timestamp">[${line.timestamp}]</span><span class="output-text">${escapeHtml(line.text)}</span>`;
+                        outputContainer.appendChild(lineDiv);
+                    });
+                    outputContainer.scrollTop = outputContainer.scrollHeight;
+                }
+            });
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        function showMessage(message, type = 'success') {
+            const container = document.getElementById('message-container');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message message-${type}`;
+            messageDiv.textContent = message;
+            container.appendChild(messageDiv);
+            
+            setTimeout(() => {
+                messageDiv.remove();
+            }, 5000);
+        }
+        
+        function switchTab(tabId) {
+            // Update tab buttons
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelector(`[data-tab="${tabId}"]`).classList.add('active');
+            
+            // Update tab content
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+            
+            currentTab = tabId;
+        }
+        
+        function createScriptTab(script) {
+            const tabsContainer = document.getElementById('tabs-container');
+            
+            // Check if tab already exists
+            if (document.querySelector(`[data-tab="script-${script.script_id}"]`)) {
+                return;
+            }
+            
+            // Create tab button
+            const tab = document.createElement('button');
+            tab.className = 'tab';
+            tab.setAttribute('data-tab', `script-${script.script_id}`);
+            tab.onclick = () => switchTab(`script-${script.script_id}`);
+            
+            const statusIndicator = document.createElement('span');
+            statusIndicator.className = `tab-status ${script.is_running ? 'status-running' : 'status-stopped'}`;
+            statusIndicator.id = `tab-status-${script.script_id}`;
+            
+            const tabText = document.createTextNode(script.script_name);
+            
+            const closeBtn = document.createElement('span');
+            closeBtn.className = 'tab-close';
+            closeBtn.textContent = '×';
+            closeBtn.onclick = (e) => {
+                e.stopPropagation();
+                closeScriptTab(script.script_id);
+            };
+            
+            tab.appendChild(statusIndicator);
+            tab.appendChild(tabText);
+            tab.appendChild(closeBtn);
+            
+            tabsContainer.appendChild(tab);
+            
+            // Create tab content
+            const contentContainer = document.querySelector('.content-container');
+            const tabContent = document.createElement('div');
+            tabContent.id = `tab-script-${script.script_id}`;
+            tabContent.className = 'tab-content';
+            
+            tabContent.innerHTML = `
+                <div class="output-view">
+                    <div class="output-header">
+                        <div class="output-title">${escapeHtml(script.script_name)}</div>
+                        <div class="output-controls">
+                            <button class="btn-start" id="btn-start-${script.script_id}" onclick="startScript('${script.script_id}')" ${script.is_running ? 'disabled' : ''}>▶ Start</button>
+                            <button class="btn-stop" id="btn-stop-${script.script_id}" onclick="stopScript('${script.script_id}')" ${!script.is_running ? 'disabled' : ''}>⏹ Stop</button>
+                            <button class="btn-clear" onclick="clearOutput('${script.script_id}')">Clear</button>
+                            <button class="btn-secondary" onclick="switchTab('manage')">← Back to Manage</button>
+                        </div>
+                    </div>
+                    <div class="output-container" id="output-${script.script_id}"></div>
+                </div>
+            `;
+            
+            contentContainer.appendChild(tabContent);
+            
+            // Subscribe to output
+            if (socket && !subscribedScripts.has(script.script_id)) {
+                socket.emit('subscribe', { script_id: script.script_id });
+                subscribedScripts.add(script.script_id);
+            }
+            
+            // Load initial output
+            loadOutput(script.script_id);
+        }
+        
+        function closeScriptTab(scriptId) {
+            // Remove tab button
+            const tab = document.querySelector(`[data-tab="script-${scriptId}"]`);
+            if (tab) {
+                tab.remove();
+            }
+            
+            // Remove tab content
+            const tabContent = document.getElementById(`tab-script-${scriptId}`);
+            if (tabContent) {
+                tabContent.remove();
+            }
+            
+            // Switch to manage tab if current tab was closed
+            if (currentTab === `script-${scriptId}`) {
+                switchTab('manage');
+            }
+        }
+        
+        function updateScriptTabStatus(scriptId, isRunning) {
+            const statusIndicator = document.getElementById(`tab-status-${scriptId}`);
+            if (statusIndicator) {
+                statusIndicator.className = `tab-status ${isRunning ? 'status-running' : 'status-stopped'}`;
+            }
+            
+            const startBtn = document.getElementById(`btn-start-${scriptId}`);
+            const stopBtn = document.getElementById(`btn-stop-${scriptId}`);
+            
+            if (startBtn) startBtn.disabled = isRunning;
+            if (stopBtn) stopBtn.disabled = !isRunning;
+        }
+        
+        async function loadScripts() {
+            try {
+                const response = await fetch('/api/scripts');
+                const data = await response.json();
+                
+                // Update scripts data
+                scriptsData = {};
+                data.scripts.forEach(script => {
+                    scriptsData[script.script_id] = script;
+                });
+                
+                // Update manage tab list
+                const container = document.getElementById('scripts-list');
+                
+                if (data.scripts.length === 0) {
+                    container.innerHTML = '<div class="no-scripts">No scripts added yet. Add a script using the form above.</div>';
+                } else {
+                    container.innerHTML = '';
+                    
+                    data.scripts.forEach(script => {
+                        const card = createScriptCard(script);
+                        container.appendChild(card);
+                        
+                        // Update tab status if it exists
+                        updateScriptTabStatus(script.script_id, script.is_running);
+                    });
+                }
+            } catch (error) {
+                showMessage('Error loading scripts: ' + error.message, 'error');
+            }
+        }
+        
+        function createScriptCard(script) {
+            const card = document.createElement('div');
+            card.className = 'script-card';
+            
+            const statusClass = script.is_running ? 'status-running' : 'status-stopped';
+            const statusText = script.is_running ? 'RUNNING' : 'STOPPED';
+            const autoStartChecked = script.auto_start ? 'checked' : '';
+            
+            card.innerHTML = `
+                <div class="script-header">
+                    <div class="script-title">${escapeHtml(script.script_name)}</div>
+                    <div class="script-status-badge ${statusClass}">${statusText}</div>
+                </div>
+                <div class="script-info">
+                    <div><strong>Path:</strong> <span>${escapeHtml(script.script_path)}</span></div>
+                    <div><strong>ID:</strong> <span>${escapeHtml(script.script_id)}</span></div>
+                    ${script.start_time ? `<div><strong>Started:</strong> <span>${new Date(script.start_time).toLocaleString()}</span></div>` : ''}
+                    <div style="margin-top: 10px;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                            <input type="checkbox" ${autoStartChecked} onchange="toggleAutoStart('${script.script_id}', this.checked)">
+                            <span>Auto-start on service start</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="script-controls">
+                    <button class="btn-view" onclick="viewScript('${script.script_id}')">👁️ View Output</button>
+                    <button class="btn-start" onclick="startScript('${script.script_id}')" ${script.is_running ? 'disabled' : ''}>▶ Start</button>
+                    <button class="btn-stop" onclick="stopScript('${script.script_id}')" ${!script.is_running ? 'disabled' : ''}>⏹ Stop</button>
+                    <button class="btn-remove" onclick="removeScript('${script.script_id}')">🗑️ Remove</button>
+                </div>
+            `;
+            
+            return card;
+        }
+        
+        function viewScript(scriptId) {
+            const script = scriptsData[scriptId];
+            if (!script) return;
+            
+            createScriptTab(script);
+            switchTab(`script-${scriptId}`);
+        }
+        
+        async function loadOutput(scriptId) {
+            try {
+                const response = await fetch(`/api/scripts/${scriptId}/output?max_lines=100`);
+                const data = await response.json();
+                
+                const outputContainer = document.getElementById(`output-${scriptId}`);
+                if (outputContainer) {
+                    outputContainer.innerHTML = '';
+                    data.output.forEach(line => {
+                        const lineDiv = document.createElement('div');
+                        lineDiv.className = 'output-line';
+                        lineDiv.innerHTML = `<span class="output-timestamp">[${line.timestamp}]</span><span class="output-text">${escapeHtml(line.text)}</span>`;
+                        outputContainer.appendChild(lineDiv);
+                    });
+                    outputContainer.scrollTop = outputContainer.scrollHeight;
+                }
+            } catch (error) {
+                console.error('Error loading output:', error);
+            }
+        }
+        
+        function clearOutput(scriptId) {
+            const outputContainer = document.getElementById(`output-${scriptId}`);
+            if (outputContainer) {
+                outputContainer.innerHTML = '';
+            }
+        }
+        
+        let currentBrowserPath = null;
+        
+        async function browseForScript() {
+            // Start browsing from user's home directory
+            currentBrowserPath = null;
+            await loadBrowserDirectory(currentBrowserPath);
+            document.getElementById('file-browser-modal').classList.add('active');
+        }
+        
+        function closeBrowserModal() {
+            document.getElementById('file-browser-modal').classList.remove('active');
+        }
+        
+        function selectFile(filePath) {
+            document.getElementById('script-path').value = filePath;
+            closeBrowserModal();
+        }
+        
+        async function loadBrowserDirectory(path) {
+            try {
+                const response = await fetch('/api/browse', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ path: path })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    currentBrowserPath = data.current_path;
+                    document.getElementById('browser-current-path').textContent = data.current_path;
+                    
+                    const fileList = document.getElementById('browser-file-list');
+                    fileList.innerHTML = '';
+                    
+                    if (data.items.length === 0) {
+                        const emptyItem = document.createElement('li');
+                        emptyItem.style.textAlign = 'center';
+                        emptyItem.style.color = '#6a6a6a';
+                        emptyItem.style.padding = '20px';
+                        emptyItem.textContent = 'No Python files or folders found';
+                        fileList.appendChild(emptyItem);
+                        return;
+                    }
+                    
+                    data.items.forEach(item => {
+                        const li = document.createElement('li');
+                        li.className = `file-item ${item.type}`;
+                        
+                        if (item.type === 'directory') {
+                            li.onclick = () => loadBrowserDirectory(item.path);
+                        } else {
+                            li.onclick = () => selectFile(item.path);
+                        }
+                        
+                        const icon = document.createElement('span');
+                        icon.className = 'file-icon';
+                        icon.textContent = item.type === 'directory' ? '📁' : '🐍';
+                        
+                        const name = document.createElement('span');
+                        name.className = 'file-name';
+                        name.textContent = item.name;
+                        
+                        li.appendChild(icon);
+                        li.appendChild(name);
+                        
+                        if (item.size !== undefined) {
+                            const size = document.createElement('span');
+                            size.className = 'file-size';
+                            size.textContent = formatFileSize(item.size);
+                            li.appendChild(size);
+                        }
+                        
+                        fileList.appendChild(li);
+                    });
+                } else {
+                    showMessage('Error: ' + (data.error || 'Failed to load directory'), 'error');
+                }
+            } catch (error) {
+                showMessage('Error loading directory: ' + error.message, 'error');
+            }
+        }
+        
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+        
+        async function addScript() {
+            let scriptPath = document.getElementById('script-path').value.trim();
+            const scriptName = document.getElementById('script-name').value.trim();
+            const scriptArgs = document.getElementById('script-args').value.trim();
+            const autoStart = document.getElementById('auto-start').checked;
+            
+            // Remove quotes if present
+            scriptPath = scriptPath.replace(/^["']|["']$/g, '');
+            
+            if (!scriptPath) {
+                showMessage('Script path is required', 'error');
+                return;
+            }
+            
+            const args = scriptArgs ? scriptArgs.split(',').map(arg => arg.trim()) : [];
+            
+            try {
+                const response = await fetch('/api/scripts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        script_path: scriptPath,
+                        script_name: scriptName || null,
+                        args: args,
+                        auto_start: autoStart
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('Script added successfully', 'success');
+                    document.getElementById('script-path').value = '';
+                    document.getElementById('script-name').value = '';
+                    document.getElementById('script-args').value = '';
+                    document.getElementById('auto-start').checked = false;
+                    await loadScripts();
+                } else {
+                    showMessage('Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                showMessage('Error adding script: ' + error.message, 'error');
+            }
+        }
+        
+        async function startScript(scriptId) {
+            try {
+                const response = await fetch(`/api/scripts/${scriptId}/start`, { method: 'POST' });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('Script started', 'success');
+                    await loadScripts();
+                } else {
+                    showMessage('Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                showMessage('Error starting script: ' + error.message, 'error');
+            }
+        }
+        
+        async function stopScript(scriptId) {
+            try {
+                const response = await fetch(`/api/scripts/${scriptId}/stop`, { method: 'POST' });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('Script stopped', 'success');
+                    await loadScripts();
+                } else {
+                    showMessage('Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                showMessage('Error stopping script: ' + error.message, 'error');
+            }
+        }
+        
+        async function removeScript(scriptId) {
+            if (!confirm('Are you sure you want to remove this script?')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/scripts/${scriptId}`, { method: 'DELETE' });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('Script removed', 'success');
+                    subscribedScripts.delete(scriptId);
+                    closeScriptTab(scriptId);
+                    await loadScripts();
+                } else {
+                    showMessage('Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                showMessage('Error removing script: ' + error.message, 'error');
+            }
+        }
+        
+        async function toggleAutoStart(scriptId, autoStart) {
+            try {
+                const response = await fetch(`/api/scripts/${scriptId}/auto-start`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ auto_start: autoStart })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    const message = autoStart ? 'Auto-start enabled' : 'Auto-start disabled';
+                    showMessage(message, 'success');
+                } else {
+                    showMessage('Error: ' + data.error, 'error');
+                    // Revert checkbox on error
+                    await loadScripts();
+                }
+            } catch (error) {
+                showMessage('Error updating auto-start: ' + error.message, 'error');
+                // Revert checkbox on error
+                await loadScripts();
+            }
+        }
+        
+        // Initialize
+        initSocket();
+        loadScripts();
+        
+        // Refresh scripts every 10 seconds
+        setInterval(loadScripts, 10000);
+    </script>
+</body>
+</html>
